@@ -342,7 +342,8 @@ func Start(ctx context.Context, s *FyneScreen) {
 	// Before Settings is built, so the relaxed-discovery checkbox shows the
 	// session's real mode.
 	applyRelaxedDiscoveryPref()
-	settingsContent := container.NewScroll(container.NewPadded(settingsWindow(s)))
+	settings, refreshTorrentInterfaces := settingsWindow(s)
+	settingsContent := container.NewScroll(container.NewPadded(settings))
 	tabs := container.NewAppTabs(
 		container.NewTabItem("Go2TV", mainContent),
 		container.NewTabItem(lang.L("Settings"), settingsContent),
@@ -351,8 +352,13 @@ func Start(ctx context.Context, s *FyneScreen) {
 
 	s.Hotkeys = true
 	tabs.OnSelected = func(t *container.TabItem) {
-		if t.Text == lang.L("Settings") && s.refreshDiscoverySetting != nil {
-			s.refreshDiscoverySetting()
+		if t.Content == settingsContent {
+			if s.refreshDiscoverySetting != nil {
+				s.refreshDiscoverySetting()
+			}
+			if refreshTorrentInterfaces != nil {
+				refreshTorrentInterfaces()
+			}
 		}
 		if t.Text == "Go2TV" {
 			if s.renderGate.remoteLeaseHeld() {

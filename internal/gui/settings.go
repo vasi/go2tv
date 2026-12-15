@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -92,7 +94,7 @@ func (s *FyneScreen) setAutoPlaySameTypes(enabled bool) {
 	s.refreshTraversalControls()
 }
 
-func settingsWindow(s *FyneScreen) fyne.CanvasObject {
+func settingsWindow(s *FyneScreen) (fyne.CanvasObject, func()) {
 	w := s.Current
 
 	dropdownTheme := widget.NewSelect([]string{lang.L("System Default"), lang.L("Light"), lang.L("Dark")}, parseTheme(s))
@@ -367,8 +369,16 @@ func settingsWindow(s *FyneScreen) fyne.CanvasObject {
 	advancedSettings := container.NewVBox(
 		newSettingsField("ffmpeg "+lang.L("Path"), ffmpegPathControls),
 		relaxedDiscovery,
-		newSettingsField(lang.L("Diagnostics"), container.NewHBox(debugExport)),
 	)
+	var refreshTorrentInterfaces func()
+	if runtime.GOOS == "linux" {
+		picker, refresh := newTorrentInterfaceSelect(fyne.CurrentApp().Preferences(), net.Interfaces)
+		refreshTorrentInterfaces = refresh
+		hint := widget.NewLabel(lang.L("Applies to newly loaded torrents."))
+		hint.Wrapping = fyne.TextWrapWord
+		advancedSettings.Add(newSettingsField(lang.L("Torrent Network Interface"), container.NewVBox(picker, hint)))
+	}
+	advancedSettings.Add(newSettingsField(lang.L("Diagnostics"), container.NewHBox(debugExport)))
 
 	remoteSessionButton := widget.NewButton(lang.L("Open Session")+"…", func() {
 		s.openRemoteWebSessionDialog()
@@ -389,7 +399,7 @@ func settingsWindow(s *FyneScreen) fyne.CanvasObject {
 	)
 
 	return container.New(layout.NewCustomPaddedLayout(8, 8, 16, 16),
-		container.New(settingsPanelLayout{}, settingsCategories))
+		container.New(settingsPanelLayout{}, settingsCategories)), refreshTorrentInterfaces
 }
 
 func showDiagnosticsSaveDialog(s *FyneScreen) {

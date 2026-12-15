@@ -8,6 +8,7 @@ require (
 	github.com/alexballas/refyne/v2 v2.8.118
 	github.com/alexballas/tunetag v0.0.0-20260922200838-ac09c80877d1
 	github.com/alexballas/xfilepicker v0.3.0
+	github.com/anacrolix/dht/v2 v2.25.0
 	github.com/anacrolix/torrent v1.64.0
 	github.com/buger/jsonparser v1.6.1
 	github.com/charmbracelet/bubbletea v1.3.11
@@ -48,7 +49,6 @@ require (
 	github.com/alexballas/portal v0.5.1-0.20260919195621-cd0a66028e66 // indirect
 	github.com/anacrolix/btree v0.1.1 // indirect
 	github.com/anacrolix/chansync v0.8.0 // indirect
-	github.com/anacrolix/dht/v2 v2.25.0 // indirect
 	github.com/anacrolix/envpprof v1.6.0 // indirect
 	github.com/anacrolix/generics v0.3.0 // indirect
 	github.com/anacrolix/go-libutp v1.6.0 // indirect

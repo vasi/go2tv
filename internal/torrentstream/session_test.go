@@ -24,6 +24,10 @@ import (
 	"go2tv.app/go2tv/v2/soapcalls"
 )
 
+func openWithConfig(ctx context.Context, magnet string, mi *metainfo.MetaInfo, cfg *torrent.ClientConfig) (*Session, error) {
+	return openSession(ctx, magnet, mi, cfg, nil)
+}
+
 // Discovery is disabled: tests exchange data only between explicit local peers.
 func localConfig() *torrent.ClientConfig {
 	cfg := torrent.NewDefaultClientConfig()

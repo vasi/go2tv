@@ -46,6 +46,7 @@ var (
 	mediaArg              = flag.String("v", "", "Path to media or .torrent file (triggers CLI mode).")
 	urlArg                = flag.String("u", "", "Media URL or magnet link (triggers CLI mode).")
 	torrentFileArg        = flag.Int("torrent-file", -1, "Media file index within torrent; omitted for single-media torrents.")
+	torrentInterfaceArg   = flag.String("torrent-interface", "", "Bind CLI torrent connections to a named Linux network interface.")
 	subsArg               = flag.String("s", "", "Path to subtitles file (.srt, .vtt, .ass or .ssa).")
 	targetPtr             = flag.String("t", "", "Device URL to cast to (from -l output).")
 	transcodePtr          = flag.Bool("tc", false, "Force transcoding with ffmpeg.")
@@ -104,6 +105,10 @@ func run(crash *crashlog.Session) error {
 	if err := serverOptions.Validate(flag.CommandLine); err != nil {
 		return err
 	}
+	torrentInput := strings.EqualFold(filepath.Ext(*mediaArg), ".torrent") || strings.HasPrefix(strings.ToLower(*urlArg), "magnet:")
+	if *torrentInterfaceArg != "" && (!torrentInput || serverOptions.Server || *listPtr || *listAudioPtr) {
+		return errors.New("--torrent-interface requires a CLI torrent input")
+	}
 	relaxedSet := false
 	flag.Visit(func(f *flag.Flag) { relaxedSet = relaxedSet || f.Name == "relaxed-discovery" })
 	if relaxedSet {
@@ -127,7 +132,6 @@ func run(crash *crashlog.Session) error {
 
 	isChromecastTarget := devices.IsChromecastURL(flagRes.targetURL)
 	transcode = *transcodePtr
-	torrentInput := strings.EqualFold(filepath.Ext(*mediaArg), ".torrent") || strings.HasPrefix(strings.ToLower(*urlArg), "magnet:")
 
 	if *mediaArg != "" {
 		mediaFile = *mediaArg
@@ -166,7 +170,7 @@ func run(crash *crashlog.Session) error {
 		if input == "" {
 			input = *urlArg
 		}
-		session, err := torrentstream.Open(exitCTX, input)
+		session, err := torrentstream.OpenWithOptions(exitCTX, input, torrentstream.Options{Interface: *torrentInterfaceArg})
 		if err != nil {
 			return err
 		}

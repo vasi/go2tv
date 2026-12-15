@@ -11,7 +11,7 @@ import (
 // File describes selectable media, with its original torrent index.
 type File = internal.File
 
-// Options configures the session's private media cache.
+// Options configures the session's cache and torrent network.
 type Options = internal.Options
 
 // Session owns torrent downloading, readers, and its private cache. Select
@@ -24,7 +24,7 @@ func Open(ctx context.Context, input string) (*Session, error) {
 	return internal.Open(ctx, input)
 }
 
-// OpenWithOptions accepts a magnet URI or .torrent path with cache options.
+// OpenWithOptions accepts a magnet URI or .torrent path with session options.
 func OpenWithOptions(ctx context.Context, input string, options Options) (*Session, error) {
 	return internal.OpenWithOptions(ctx, input, options)
 }
@@ -34,7 +34,7 @@ func OpenReader(ctx context.Context, reader io.Reader) (*Session, error) {
 	return internal.OpenReader(ctx, reader)
 }
 
-// OpenReaderWithOptions opens torrent metadata with cache options.
+// OpenReaderWithOptions opens torrent metadata with session options.
 func OpenReaderWithOptions(ctx context.Context, reader io.Reader, options Options) (*Session, error) {
 	return internal.OpenReaderWithOptions(ctx, reader, options)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +19,8 @@ import (
 
 	"go2tv.app/go2tv/v2/internal/torrentstream"
 )
+
+const torrentInterfacePref = "TorrentInterface"
 
 type torrentUIState struct {
 	operationMu   sync.Mutex
@@ -252,6 +255,10 @@ func showTorrentInputDialog(s *FyneScreen, initialReader io.ReadCloser, initial 
 			setStatus(err.Error())
 			return
 		}
+		options := torrentstream.Options{CacheDir: cacheDir}
+		if runtime.GOOS == "linux" {
+			options.Interface = fyne.CurrentApp().Preferences().String(torrentInterfacePref)
+		}
 		if cancel != nil {
 			cancel()
 		}
@@ -281,9 +288,9 @@ func showTorrentInputDialog(s *FyneScreen, initialReader io.ReadCloser, initial 
 				stopClose := context.AfterFunc(ctx, func() { _ = reader.Close() })
 				defer stopClose()
 				defer reader.Close()
-				session, err = torrentstream.OpenReaderWithOptions(ctx, reader, torrentstream.Options{CacheDir: cacheDir})
+				session, err = torrentstream.OpenReaderWithOptions(ctx, reader, options)
 			} else {
-				session, err = torrentstream.OpenWithOptions(ctx, input, torrentstream.Options{CacheDir: cacheDir})
+				session, err = torrentstream.OpenWithOptions(ctx, input, options)
 			}
 			var found []torrentstream.File
 			if err == nil {

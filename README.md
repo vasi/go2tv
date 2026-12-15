@@ -125,6 +125,10 @@ For torrents, click **Torrent…**, paste a magnet link or open a `.torrent`, an
 FFmpeg transcoding uses the same seekable source. **Cancel download** stops playback
 and removes the temporary cache. Loading another torrent or quitting also removes it.
 
+On Linux, choose **Settings → Advanced → Torrent Network Interface** to bind
+new desktop torrent sessions to that interface. **System Default** uses the
+system's usual routing.
+
 On Android, the same **Torrent…** flow supports magnets and provider-backed
 `.torrent` documents. Torrent files can also be shared or opened from other apps.
 Downloads continue in the background until **Cancel download**, even after **Stop**.
@@ -199,6 +203,12 @@ CLI/TUI, and Web UI. Chromecast automatically renders embedded text captions in
 MKV/WebM torrents while downloading; external `-s` captions take precedence.
 Use `-no-torrent-subtitles` to disable automatic torrent captions. These flags
 also work with `go2tv-lite`.
+
+On Linux, use `--torrent-interface=wg0` with a CLI torrent or magnet to bind
+peer, tracker, and web-seed connections to that interface. Casting and UPnP
+router discovery still use their normal network paths. Tracker and DHT hostnames
+need a DNS server reachable through the interface. UDP tracker hostnames are
+resolved when the torrent is loaded.
 
 ### Web UI (Server Mode)
 

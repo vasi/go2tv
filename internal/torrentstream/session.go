@@ -36,22 +36,25 @@ type File struct {
 type Options struct {
 	// CacheDir is the parent of the private cache, required on mobile.
 	CacheDir string
+	// Interface binds torrent connections to a named Linux network interface.
+	Interface string
 }
 
 type Session struct {
-	client     *torrent.Client
-	storage    storage.ClientImplCloser
-	torrent    *torrent.Torrent
-	dir        string
-	ctx        context.Context
-	cancel     context.CancelFunc
-	server     *http.Server
-	baseURL    string
-	mu         sync.Mutex
-	selected   *torrent.File
-	unregister []func()
-	closeOnce  sync.Once
-	closeErr   error
+	client       *torrent.Client
+	storage      storage.ClientImplCloser
+	torrent      *torrent.Torrent
+	dir          string
+	ctx          context.Context
+	cancel       context.CancelFunc
+	server       *http.Server
+	peerListener net.Listener
+	baseURL      string
+	mu           sync.Mutex
+	selected     *torrent.File
+	unregister   []func()
+	closeOnce    sync.Once
+	closeErr     error
 }
 
 // Open accepts a magnet URI or a .torrent path. No media is downloaded until
@@ -88,10 +91,18 @@ func OpenReaderWithOptions(ctx context.Context, reader io.Reader, options Option
 func open(ctx context.Context, magnet string, mi *metainfo.MetaInfo, options Options) (*Session, error) {
 	cfg := torrent.NewDefaultClientConfig()
 	cfg.DataDir = options.CacheDir
-	return openWithConfig(ctx, magnet, mi, cfg)
+	var network *interfaceNetwork
+	if options.Interface != "" {
+		var err error
+		network, err = newInterfaceNetwork(options.Interface)
+		if err != nil {
+			return nil, fmt.Errorf("torrent interface %q: %w", options.Interface, err)
+		}
+	}
+	return openSession(ctx, magnet, mi, cfg, network)
 }
 
-func openWithConfig(ctx context.Context, magnet string, mi *metainfo.MetaInfo, cfg *torrent.ClientConfig) (_ *Session, err error) {
+func openSession(ctx context.Context, magnet string, mi *metainfo.MetaInfo, cfg *torrent.ClientConfig, network *interfaceNetwork) (_ *Session, err error) {
 	if ctx == nil {
 		return nil, errors.New("torrent context required")
 	}
@@ -126,11 +137,24 @@ func openWithConfig(ctx context.Context, magnet string, mi *metainfo.MetaInfo, c
 	cfg.Seed = false
 	cfg.DisableWebtorrent = true
 	cfg.Slogger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	if network != nil {
+		network.configure(ctx, cfg)
+	}
 	s.storage = storage.NewFileOpts(storage.NewFileClientOpts{ClientBaseDir: dir, Logger: cfg.Slogger})
 	cfg.DefaultStorage = s.storage
 	s.client, err = torrent.NewClient(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("torrent client: %w", err)
+	}
+	if network != nil {
+		s.peerListener, err = network.addPeerSockets(ctx, s.client)
+		if err != nil {
+			return nil, fmt.Errorf("torrent interface listener: %w", err)
+		}
+		spec.Trackers = network.resolveUDPTrackers(ctx, spec.Trackers)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 	}
 	s.torrent, _, err = s.client.AddTorrentSpec(spec)
 	if err != nil {
@@ -239,6 +263,9 @@ func (s *Session) Close() error {
 		s.mu.Unlock()
 		if s.client != nil {
 			s.closeErr = errors.Join(s.client.Close()...)
+		}
+		if s.peerListener != nil {
+			s.closeErr = errors.Join(s.closeErr, s.peerListener.Close())
 		}
 		if s.storage != nil {
 			s.closeErr = errors.Join(s.closeErr, s.storage.Close())
